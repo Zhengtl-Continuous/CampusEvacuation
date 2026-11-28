@@ -1,0 +1,6 @@
+# 初步依赖清单，实际兼容版本在原型验证后锁定。
+PyQt6
+mesa
+networkx
+matplotlib
+# SQLite 和 ProcessPoolExecutor 属于 Python 标准库。
