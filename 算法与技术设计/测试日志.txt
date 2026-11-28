@@ -1,0 +1,53 @@
+test_parallel (test_simulation.Integration.test_parallel)
+并发复现｜相同地图、种子 7、20 步｜串并行各跑 A 和 AB｜除耗时外结果逐项一致 ... A seed=7 20/20
+AB seed=7 20/20
+ok
+test_01 (test_simulation.Unit.test_01)
+边界｜左上角｜查询邻格｜上、左返回哨兵 9 ... ok
+test_02 (test_simulation.Unit.test_02)
+墙体｜两格间插入墙｜求距离｜墙后为无穷大 ... ok
+test_03 (test_simulation.Unit.test_03)
+冲突｜两人竞争格 2｜同步裁决｜恰好一人移入 ... ok
+test_04 (test_simulation.Unit.test_04)
+出口计数｜一人紧邻出口｜走两步｜只计一次 ... ok
+test_05 (test_simulation.Unit.test_05)
+人数守恒｜双出口初始 120 人｜推进 30 步｜每步人数之和为 120 ... ok
+test_06 (test_simulation.Unit.test_06)
+引导｜空走廊一人｜推进一步｜距 A 由两格变一格 ... ok
+test_07 (test_simulation.Unit.test_07)
+行人排斥｜东侧有人｜计算投影｜西向优于东向 ... ok
+test_08 (test_simulation.Unit.test_08)
+墙体排斥｜北侧有墙｜计算投影｜南向优于北向 ... ok
+test_09 (test_simulation.Unit.test_09)
+重叠输入｜两人同一位置｜初始化｜抛出 ValueError ... ok
+test_10 (test_simulation.Unit.test_10)
+单出口距离｜走廊格 3｜计算到 A 距离｜三格 ... ok
+test_11 (test_simulation.Unit.test_11)
+双出口距离｜走廊格 3｜开放 A、B｜距最近出口一格 ... ok
+test_12 (test_simulation.Unit.test_12)
+出口关闭｜分别配置 AB 与 A｜重建距离场｜格 3 距离增加 ... ok
+test_13 (test_simulation.Unit.test_13)
+不可达｜关闭全部出口｜推进一步｜人员原地等待 ... ok
+test_14 (test_simulation.Unit.test_14)
+持续判定｜已有三步满足阈值｜第四步取临界值｜计数达到四 ... ok
+test_15 (test_simulation.Unit.test_15)
+短暂聚集｜连续两步后密度下降｜更新计数｜归零 ... ok
+test_16 (test_simulation.Unit.test_16)
+区域合并｜三个块中两个相邻｜合并四邻接块｜区域大小为 1 和 2 ... ok
+test_17 (test_simulation.Unit.test_17)
+密度｜一人占 0.25 平方米｜采样一步｜该格为 4 人每平方米 ... ok
+test_18 (test_simulation.Unit.test_18)
+空场｜初始无人｜推进一步｜密度为零、疏散率空值 ... ok
+test_19 (test_simulation.Unit.test_19)
+疏散率｜两人一人到达｜计算一步｜比例为 0.5 ... ok
+test_20 (test_simulation.Unit.test_20)
+时间指标｜20 人累计撤离 18、19、20｜求 T95｜返回 1 秒 ... ok
+test_21 (test_simulation.Unit.test_21)
+删失｜20 人仅撤离 18｜求 T95｜返回空值 ... ok
+test_22 (test_simulation.Unit.test_22)
+出口汇总｜双出口各有一人｜推进一步｜A、B 各撤离一人 ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.162s
+
+OK
