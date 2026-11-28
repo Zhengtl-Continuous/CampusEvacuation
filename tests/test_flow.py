@@ -167,9 +167,13 @@ def main():
 
     runner.shutdown()
     db.use_db(config.DB_PATH)
+    # 线程池里的线程各自还拿着连接，Windows 上可能删不掉，下次运行开头会再删
     for f in (TEST_DB, TEST_DB + "-wal", TEST_DB + "-shm"):
-        if os.path.exists(f):
-            os.remove(f)
+        try:
+            if os.path.exists(f):
+                os.remove(f)
+        except PermissionError:
+            pass
     print(f"\n全部通过，共 {len(passed)} 项")
 
 
