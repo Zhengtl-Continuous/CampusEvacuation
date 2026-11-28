@@ -23,6 +23,30 @@ python main.py
 
 第一次运行会自动建库（`data/evac.db`）并写入演示数据。想从头开始的话把 `data` 文件夹删掉再启动就行。
 
+## 直接运行打包好的程序（不用装 Python）
+
+1. 把 `EvacSim_可执行程序.zip` 解压到一个路径不太长的目录，比如 `D:\EvacSim`
+2. 双击 `EvacSim.exe`，第一次启动会在旁边生成 `data` 文件夹（数据库、仿真结果）
+3. 想确认多进程仿真在这台电脑上能不能跑，可以在命令行里执行 `EvacSim.exe --check`，
+   跑完看 `data\selfcheck.log`，最后一行是“自检通过”就没问题
+
+## 自己打包
+
+```
+pip install pyinstaller
+build_exe.bat
+```
+
+打包结果在 `dist\EvacSim`。项目放在路径特别长的目录里时 Windows 会报找不到文件（路径超过 260 个字符），挪到短一点的目录再打包。
+
+## 测试
+
+```
+python -m unittest tests.test_unit -v     # 37 个单元测试
+python tests/test_flow.py                 # 业务流程测试 25 项
+python main.py --check                    # 部署自检：3 个预案并行仿真
+```
+
 ## 演示账号
 
 | 账号 | 密码 | 角色 | 说明 |
@@ -52,19 +76,22 @@ sim/               仿真计算（不依赖界面，子进程里跑）
   floor.py         网格和到出口的距离场（NetworkX）
   model.py         Mesa 模型：元胞自动机 + 社会力
   bottleneck.py    瓶颈识别
+  strategy.py      出口引导策略（策略模式 + 工厂）
   worker.py        进程池里执行的任务函数
 services/          业务逻辑和校验
   common.py        异常、权限、审计、流转记录、参数
   basic.py         建筑、出口、人群登记、容量校验
   plan.py          预案和版本
   sim.py           仿真任务、瓶颈标记、结果确认、预案对比
-  runner.py        进程池 + 线程池 + 共享队列的调度
+  runner.py        进程池 + 线程池 + 共享队列的调度（单例 + 观察者）
   stats.py         看板、待办、统计报表
   users.py         登录、用户、审计日志查询
   excel.py         Excel 导入导出、附件
   seed.py          演示数据
-ui/                PyQt6 界面，每个菜单一个文件
-tests/test_flow.py 业务流程测试，python tests/test_flow.py
+ui/                PyQt6 界面，每个菜单一个文件；page_factory.py 是页面工厂
+tests/test_unit.py 单元测试（37 个）
+tests/test_flow.py 业务流程测试（25 项）
+build_exe.bat      PyInstaller 打包脚本
 templates/         Excel 导入模板
 data/              数据库、仿真结果、附件（运行时生成）
 ```
