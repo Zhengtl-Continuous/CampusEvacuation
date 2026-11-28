@@ -8,11 +8,10 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config
-
-config.DB_PATH = os.path.join(config.DATA_DIR, "test_evac.db")
 import db
 
-db.DB_PATH = config.DB_PATH
+TEST_DB = os.path.join(config.DATA_DIR, "test_evac.db")
+db.use_db(TEST_DB)
 
 from services import basic, plan, sim, stats, users, excel
 from services.common import BizError, NoPermission, Conflict, RuleError
@@ -38,7 +37,7 @@ def expect_err(name, fn, cls=BizError, word=""):
 
 
 def main():
-    for f in (config.DB_PATH, config.DB_PATH + "-wal", config.DB_PATH + "-shm"):
+    for f in (TEST_DB, TEST_DB + "-wal", TEST_DB + "-shm"):
         if os.path.exists(f):
             os.remove(f)
     db.init_db()
@@ -167,6 +166,10 @@ def main():
     os.remove(p)
 
     runner.shutdown()
+    db.use_db(config.DB_PATH)
+    for f in (TEST_DB, TEST_DB + "-wal", TEST_DB + "-shm"):
+        if os.path.exists(f):
+            os.remove(f)
     print(f"\n全部通过，共 {len(passed)} 项")
 
 

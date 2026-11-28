@@ -200,6 +200,16 @@ def conn():
     return c
 
 
+def use_db(path):
+    """切换数据库文件，主要给测试用：关掉当前线程的连接，之后的连接都连到新文件"""
+    global DB_PATH
+    c = getattr(_local, "c", None)
+    if c is not None:
+        c.close()
+        _local.c = None
+    DB_PATH = path
+
+
 def init_db():
     conn().executescript(SCHEMA)
 
