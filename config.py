@@ -1,6 +1,11 @@
 import os
+import sys
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# 打包成 exe 以后，数据放在 exe 旁边；源码运行时放在项目目录下
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "evac.db")
 RESULT_DIR = os.path.join(DATA_DIR, "results")

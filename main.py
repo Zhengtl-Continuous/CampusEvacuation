@@ -47,6 +47,60 @@ def setup_app(app):
 LAST_USER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "last_user.txt")
 
 
+def selfcheck():
+    """部署后自检：用临时数据库跑一批 3 个预案的并行仿真，结果写到 data/selfcheck.log"""
+    import time
+    import uuid
+    import config
+    import db
+    from services import users, sim, plan
+    from services.runner import runner
+    from services.seed import seed
+
+    log = os.path.join(config.DATA_DIR, "selfcheck.log")
+    tmp = os.path.join(config.DATA_DIR, "selfcheck.db")
+    lines = []
+
+    def out(s):
+        print(s)
+        lines.append(s)
+
+    for f in (tmp, tmp + "-wal", tmp + "-shm"):
+        if os.path.exists(f):
+            os.remove(f)
+    # 结果文件单独放，免得覆盖正式数据里同名任务的回放文件
+    config.RESULT_DIR = os.path.join(config.DATA_DIR, "selfcheck_results")
+    os.makedirs(config.RESULT_DIR, exist_ok=True)
+    db.use_db(tmp)
+    db.init_db()
+    seed()
+    users.login("xiaofang", "123456")
+    cid = db.val("SELECT id FROM crowd WHERE code='RQ20261120001'")
+    ids = sim.create_batch(cid, [p["id"] for p in plan.published_plans(cid)], {"duration": 60}, uuid.uuid4().hex)
+    t0 = time.time()
+    runner.submit(ids)
+    while True:
+        runner.poll()
+        st = [db.val("SELECT status FROM simulation WHERE id=?", (i,)) for i in ids]
+        if all(s not in ("排队中", "运行中") for s in st) or time.time() - t0 > 600:
+            break
+        time.sleep(0.5)
+    ok = True
+    for i in ids:
+        s = sim.get_task(i)
+        if s["res"]:
+            out(f"{s['task_no']} {s['plan_name']}：{s['status']}，60 秒疏散 {s['res']['evacuated']} 人，"
+                f"计算 {s['res']['cost']} 秒，瓶颈 {s['res']['bn_count']} 个")
+        else:
+            ok = False
+            out(f"{s['task_no']} {s['plan_name']}：{s['status']} {s['error'] or ''}")
+    out(f"{'自检通过' if ok else '自检失败'}，{len(ids)} 个预案并行，总耗时 {time.time() - t0:.1f} 秒")
+    runner.shutdown()
+    with open(log, "w", encoding="utf8") as f:
+        f.write("\n".join(lines) + "\n")
+    return ok
+
+
 def main():
     from PyQt6.QtWidgets import QApplication
     import db
@@ -81,4 +135,6 @@ def main():
 if __name__ == "__main__":
     # Windows 下多进程要有这一句，不然子进程会把界面再启动一遍
     multiprocessing.freeze_support()
+    if "--check" in sys.argv:
+        sys.exit(0 if selfcheck() else 1)
     main()
