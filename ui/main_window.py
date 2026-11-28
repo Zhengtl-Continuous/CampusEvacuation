@@ -4,32 +4,19 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLi
 
 import config
 from services import users, sim, stats
-from services.common import cur_user
-from ui.page_basic import BasicPage
-from ui.page_bottleneck import BottleneckPage
-from ui.page_compare import ComparePage
-from ui.page_crowd import CrowdPage
-from ui.page_dashboard import DashboardPage
-from ui.page_plan import PlanPage
-from ui.page_sim import SimPage
-from ui.page_stats import StatsPage
-from ui.page_system import SystemPage
+from services.common import cur_user, BizError
+from services.runner import runner, SimListener
+from ui.page_factory import PageFactory
 from ui.widgets import info, warn
-from services.common import BizError
 
 
-class MainWindow(QMainWindow):
+class MainWindow(QMainWindow, SimListener):
     def __init__(self):
         super().__init__()
         u = cur_user()
         self.logout_flag = False
         self.setWindowTitle("校园人群疏散仿真与应急预案评估系统")
         self.resize(1360, 820)
-        makers = {
-            "首页看板": lambda: DashboardPage(self), "基础数据": BasicPage, "人群登记": CrowdPage,
-            "预案管理": PlanPage, "仿真任务": lambda: SimPage(self), "瓶颈分析": lambda: BottleneckPage(self),
-            "预案对比": ComparePage, "统计报表": StatsPage, "系统管理": SystemPage,
-        }
         self.names = config.MENUS[u["role"]]
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
@@ -38,7 +25,7 @@ class MainWindow(QMainWindow):
         self.pages = {}
         for n in self.names:
             self.nav.addItem(n)
-            p = makers[n]()
+            p = PageFactory.create(n, self)
             self.pages[n] = p
             self.stack.addWidget(p)
         self.nav.currentRowChanged.connect(self.switch)
@@ -80,6 +67,21 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.on_timer)
         self.timer.start(60 * 1000)
+        # 每 0.5 秒取一次仿真进度，由 runner 通知各个订阅者
+        self.poll_timer = QTimer(self)
+        self.poll_timer.timeout.connect(runner.poll)
+        self.poll_timer.start(500)
+        runner.add_listener(self)
+
+    def on_finished(self, sid, status):
+        self.refresh_todo()
+
+    def closeEvent(self, e):
+        self.poll_timer.stop()
+        runner.remove_listener(self)
+        for p in self.pages.values():
+            runner.remove_listener(p)
+        super().closeEvent(e)
 
     def switch(self, i):
         if i < 0:

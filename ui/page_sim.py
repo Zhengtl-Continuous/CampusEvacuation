@@ -9,13 +9,13 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QForm
 
 from services import basic, plan, sim
 from services.common import can, param, set_param
-from services.runner import runner
+from services.runner import runner, SimListener
 from ui.widgets import PagedTable, FlowDialog, safe, info, ask, hbox, button, combo
 
 STATUS = ["排队中", "运行中", "已完成", "待确认", "已确认", "已退回", "失败", "超时", "已取消"]
 
 
-class SimPage(QWidget):
+class SimPage(QWidget, SimListener):
     COLS = [("任务号", "task_no"), ("预案", lambda r: f"{r['plan_name']} V{r['version']}"),
             ("活动", "activity"), ("状态", "status"),
             ("60s疏散率", lambda r: f"{r['res']['rate'] * 100:.1f}%" if r.get("res") else ""),
@@ -76,7 +76,6 @@ class SimPage(QWidget):
         self.prog_lay = QGridLayout(self.prog_box)
         self.prog_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.bars = {}
-        self.last = {}
         sc = QScrollArea()
         sc.setWidgetResizable(True)
         sc.setWidget(self.prog_box)
@@ -104,9 +103,8 @@ class SimPage(QWidget):
 
         self.cb_b.currentIndexChanged.connect(self.fill_crowds)
         self.cb_c.currentIndexChanged.connect(self.fill_plans)
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.tick)
-        self.timer.start(500)
+        # 订阅仿真进度（观察者），轮询由主窗口统一做
+        runner.add_listener(self)
 
     def load(self):
         self.sp_dur.setValue(param("sim_duration"))
@@ -193,27 +191,24 @@ class SimPage(QWidget):
             self.prog_lay.addWidget(bar, i * 2 + 1, 0, 1, 2)
             self.bars[sid] = (bar, st, s["duration"])
 
-    def tick(self):
-        prog = runner.poll()
-        changed = False
-        for sid, (bar, st, dur) in self.bars.items():
+    # ---------- 观察者回调 ----------
+    def on_progress(self, sid, t, evacuated, total):
+        if sid not in self.bars:
+            return
+        bar, st, dur = self.bars[sid]
+        bar.setValue(int(1000 * min(t / dur, 1)))
+        st.setText(f"运行中  {t:.0f}s / {dur:.0f}s  已疏散 {evacuated} 人")
+
+    def on_finished(self, sid, status):
+        if sid in self.bars:
+            bar, st, dur = self.bars[sid]
             s = sim.get_task(sid)
-            if s["status"] != self.last.get(sid):
-                self.last[sid] = s["status"]
-                changed = True
-            if s["status"] == "运行中" and sid in prog:
-                t, ev, tot = prog[sid]
-                bar.setValue(int(1000 * min(t / dur, 1)))
-                st.setText(f"运行中  {t:.0f}s / {dur:.0f}s  已疏散 {ev} 人")
-            elif s["res"] and s["status"] != "排队中":
+            if s["res"]:
                 bar.setValue(1000)
-                st.setText(f"{s['status']}  计算用时 {s['cost']}s，{s['duration']:.0f}s 内疏散 {s['res']['evacuated']} 人")
-            elif s["status"] not in ("排队中", "运行中"):
-                st.setText(s["status"] + ("：" + s["error"] if s["error"] else ""))
-        if changed:
-            self.table.reload()
-            if self.main:
-                self.main.refresh_todo()
+                st.setText(f"{status}  计算用时 {s['cost']}s，{dur:.0f}s 内疏散 {s['res']['evacuated']} 人")
+            else:
+                st.setText(status + ("：" + s["error"] if s["error"] else ""))
+        self.table.reload()
 
     @safe
     def retry(self, *_):
