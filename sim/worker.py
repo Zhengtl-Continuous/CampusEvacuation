@@ -7,6 +7,7 @@ import numpy as np
 from sim.bottleneck import find_bottlenecks
 from sim.floor import Floor
 from sim.model import EvacModel
+from sim.strategy import StrategyFactory
 
 
 class TaskCancelled(Exception):
@@ -34,35 +35,6 @@ def place_people(floor, n, dist, rng):
     return xs[idx], ys[idx]
 
 
-def assign_exits(floor, xs, ys, strategy, exits, allocation):
-    """返回每个人跟随的出口序号，-1 表示就近"""
-    n, ne = len(xs), len(exits)
-    if strategy == "就近出口" or ne <= 1:
-        return np.full(n, -1)
-    if strategy == "按容量分流":
-        cap = np.array([e["capacity"] for e in exits], dtype=float)
-        quota = np.floor(n * cap / cap.sum()).astype(int)
-    else:
-        quota = np.array([int(allocation.get(str(e["id"]), 0)) for e in exits])
-    quota[int(np.argmax(quota))] += n - quota.sum()
-    dist = np.stack([f[ys, xs] for f in floor.fields], axis=1)
-    order = np.argsort(dist, axis=None)
-    fk = np.full(n, -1)
-    left = quota.copy()
-    done = 0
-    # 贪心：按距离从近到远分配，出口名额满了就跳过
-    for flat in order:
-        i, k = divmod(int(flat), ne)
-        if fk[i] >= 0 or left[k] <= 0:
-            continue
-        fk[i] = k
-        left[k] -= 1
-        done += 1
-        if done == n:
-            break
-    return fk
-
-
 def run_task(task, q=None, cancel=None):
     t0 = time.time()
     tid = task["task_id"]
@@ -74,7 +46,8 @@ def run_task(task, q=None, cancel=None):
     speeds = rng.uniform(1.0, 1.5, n)
     delay = float(task.get("delay") or 0)
     starts = rng.uniform(0, delay, n) if delay > 0 else np.zeros(n)
-    fks = assign_exits(floor, xs, ys, task["strategy"], exits, task.get("allocation") or {})
+    strategy = StrategyFactory.create(task["strategy"])
+    fks = strategy.assign(floor, xs, ys, exits, task.get("allocation") or {})
     bp = task["bn"]
     model = EvacModel(floor, xs, ys, speeds, starts, fks, dt=task["dt"],
                       jam_density=bp["density"], seed=task.get("seed"))
